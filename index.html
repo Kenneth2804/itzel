@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Carta 💌</title>
+  <style>
+    :root{
+      --bg1:#0c0b14;
+      --bg2:#1a1024;
+      --rose:#ff4d7d;
+      --rose2:#ff8fb1;
+      --paper:#fff7fb;
+      --ink:#2a1630;
+      --shadow: 0 25px 60px rgba(0,0,0,.45);
+    }
+
+    *{box-sizing:border-box}
+    body{
+      margin:0;
+      min-height:100vh;
+      overflow:hidden;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif;
+      background: radial-gradient(1200px 800px at 30% 20%, rgba(255,77,125,.14), transparent 60%),
+                  radial-gradient(900px 700px at 80% 60%, rgba(255,143,177,.12), transparent 60%),
+                  linear-gradient(160deg, var(--bg1), var(--bg2));
+      color:#fff;
+    }
+
+    /* petals canvas overlay */
+    canvas#petals{
+      position:fixed;
+      inset:0;
+      pointer-events:none;
+      opacity:.9;
+    }
+
+    /* soft vignette */
+    .vignette{
+      position:fixed; inset:-40px;
+      background: radial-gradient(circle at center, transparent 45%, rgba(0,0,0,.55) 85%);
+      pointer-events:none;
+    }
+
+    .center{
+      position:relative;
+      height:100vh;
+      display:grid;
+      place-items:center;
+      padding:24px;
+    }
+
+    .hint{
+      position:absolute;
+      top:18px; left:50%;
+      transform:translateX(-50%);
+      font-size:14px;
+      opacity:.75;
+      letter-spacing:.2px;
+      text-align:center;
+      max-width:680px;
+      padding:10px 14px;
+      border:1px solid rgba(255,255,255,.12);
+      border-radius:999px;
+      background: rgba(255,255,255,.06);
+      backdrop-filter: blur(10px);
+    }
+
+    /* envelope */
+    .envelope-wrap{
+      position:relative;
+      width:min(420px, 92vw);
+      aspect-ratio: 4 / 3;
+      display:grid;
+      place-items:center;
+      filter: drop-shadow(0 30px 55px rgba(0,0,0,.55));
+      transform: translateZ(0);
+    }
+
+    .envelope{
+      position:relative;
+      width:100%;
+      height:100%;
+      cursor:pointer;
+      transform: translateY(0);
+      transition: transform .35s ease;
+    }
+    .envelope:hover{ transform: translateY(-3px); }
+
+    /* back body */
+    .env-body{
+      position:absolute;
+      inset:0;
+      background: linear-gradient(135deg, rgba(255,77,125,.85), rgba(255,143,177,.65));
+      border-radius: 18px;
+      border: 1px solid rgba(255,255,255,.25);
+      box-shadow: var(--shadow);
+      overflow:hidden;
+    }
+
+    /* subtle floral pattern */
+    .env-body::before{
+      content:"";
+      position:absolute; inset:-40px;
+      background:
+        radial-gradient(circle at 20% 30%, rgba(255,255,255,.18) 0 2px, transparent 3px),
+        radial-gradient(circle at 60% 70%, rgba(255,255,255,.14) 0 2px, transparent 3px),
+        radial-gradient(circle at 85% 35%, rgba(255,255,255,.12) 0 2px, transparent 3px);
+      transform: rotate(8deg);
+      opacity:.7;
+      filter: blur(.2px);
+    }
+
+    /* front flap triangles */
+    .env-front{
+      position:absolute;
+      inset:0;
+      border-radius: 18px;
+      overflow:hidden;
+    }
+
+    .env-front::before,
+    .env-front::after{
+      content:"";
+      position:absolute;
+      left:0; right:0;
+      margin:auto;
+      width:0; height:0;
+      border-style:solid;
+    }
+
+    /* bottom fold */
+    .env-front::before{
+      bottom:-1px;
+      border-width: 0 210px 155px 210px;
+      border-color: transparent transparent rgba(255,255,255,.18) transparent;
+      filter: blur(.1px);
+    }
+
+    /* side folds (two overlays) */
+    .fold-left, .fold-right{
+      position:absolute; top:0; bottom:0;
+      width:55%;
+      background: rgba(255,255,255,.10);
+      clip-path: polygon(0 0, 100% 50%, 0 100%);
+      filter: blur(.05px);
+    }
+    .fold-left{ left:0; }
+    .fold-right{
+      right:0;
+      transform: scaleX(-1);
+    }
+
+    /* top flap */
+    .flap{
+      position:absolute;
+      left:0; right:0;
+      top:0;
+      height:58%;
+      transform-origin: top center;
+      transform: rotateX(0deg);
+      transition: transform .9s cubic-bezier(.16,.84,.24,1);
+      z-index:5;
+    }
+    .flap::before{
+      content:"";
+      position:absolute;
+      inset:-1px 0 0 0;
+      margin:auto;
+      width:0; height:0;
+      border-style:solid;
+      border-width: 155px 210px 0 210px;
+      border-color: rgba(255,255,255,.22) transparent transparent transparent;
+      filter: blur(.05px);
+    }
+
+    /* seal */
+    .seal{
+      position:absolute;
+      left:50%;
+      top:58%;
+      transform:translate(-50%,-50%);
+      width:64px;
+      height:64px;
+      border-radius:999px;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,.55), rgba(255,255,255,.18) 45%, rgba(0,0,0,.08) 75%),
+                  linear-gradient(135deg, rgba(255,77,125,1), rgba(255,143,177,1));
+      border: 1px solid rgba(255,255,255,.35);
+      box-shadow: 0 16px 30px rgba(0,0,0,.35);
+      display:grid;
+      place-items:center;
+      z-index:6;
+      transition: transform .9s cubic-bezier(.16,.84,.24,1), opacity .6s ease;
+    }
+    .seal span{
+      font-size:22px;
+      filter: drop-shadow(0 6px 10px rgba(0,0,0,.25));
+    }
+
+    /* letter */
+    .letter{
+      position:absolute;
+      left:50%;
+      bottom:-80px;
+      transform: translateX(-50%) translateY(28px);
+      width: calc(100% - 70px);
+      height: 105%;
+      border-radius: 16px;
+      background: linear-gradient(180deg, var(--paper), #ffe7f1);
+      color: var(--ink);
+      box-shadow: 0 22px 45px rgba(0,0,0,.25);
+      border: 1px solid rgba(0,0,0,.06);
+      padding: 22px 22px 18px;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+      opacity:0;
+      transition: transform .9s cubic-bezier(.16,.84,.24,1), opacity .6s ease;
+      z-index:4;
+      overflow:hidden;
+    }
+
+    .letter::before{
+      content:"";
+      position:absolute; inset:-40px;
+      background:
+        radial-gradient(circle at 18% 28%, rgba(255,77,125,.12) 0 8px, transparent 9px),
+        radial-gradient(circle at 75% 20%, rgba(255,143,177,.10) 0 8px, transparent 9px),
+        radial-gradient(circle at 55% 75%, rgba(255,77,125,.08) 0 10px, transparent 11px);
+      transform: rotate(-6deg);
+      pointer-events:none;
+    }
+
+    .letter h1{
+      margin:0;
+      font-size:18px;
+      letter-spacing:.3px;
+      display:flex;
+      align-items:center;
+      gap:10px;
+      position:relative;
+      z-index:1;
+    }
+    .tag{
+      font-size:12px;
+      padding:6px 10px;
+      border-radius:999px;
+      background: rgba(255,77,125,.12);
+      border:1px solid rgba(255,77,125,.22);
+    }
+
+    .content{
+      position:relative;
+      z-index:1;
+      line-height:1.55;
+      font-size:15px;
+      white-space:pre-wrap;
+      min-height: 150px;
+    }
+
+    .cursor{
+      display:inline-block;
+      width:10px;
+      height:18px;
+      border-radius:2px;
+      background: rgba(42,22,48,.55);
+      margin-left:2px;
+      transform: translateY(3px);
+      animation: blink .9s infinite;
+    }
+    @keyframes blink{ 50%{ opacity:.1 } }
+
+    .actions{
+      position:relative;
+      z-index:1;
+      margin-top:auto;
+      display:flex;
+      gap:10px;
+      flex-wrap:wrap;
+      padding-top:10px;
+    }
+
+    button{
+      border:0;
+      padding:10px 14px;
+      border-radius:12px;
+      font-weight:700;
+      cursor:pointer;
+      transition: transform .15s ease, filter .15s ease, box-shadow .15s ease;
+      box-shadow: 0 10px 22px rgba(0,0,0,.18);
+      user-select:none;
+    }
+    button:active{ transform: translateY(1px) scale(.99); }
+
+    .btn-yes{
+      background: linear-gradient(135deg, #ff2f6d, #ff8fb1);
+      color:white;
+    }
+    .btn-no{
+      background: rgba(42,22,48,.08);
+      border:1px solid rgba(42,22,48,.18);
+      color: #2a1630;
+      box-shadow:none;
+    }
+
+    .result{
+      position:absolute;
+      bottom:18px;
+      left:50%;
+      transform:translateX(-50%);
+      width:min(760px, 92vw);
+      text-align:center;
+      font-size:14px;
+      opacity:0;
+      pointer-events:none;
+      transition: opacity .35s ease, transform .35s ease;
+      padding:12px 14px;
+      border-radius:14px;
+      background: rgba(255,255,255,.08);
+      border:1px solid rgba(255,255,255,.16);
+      backdrop-filter: blur(10px);
+    }
+    .result.show{
+      opacity:1;
+      transform:translateX(-50%) translateY(-4px);
+    }
+
+    /* OPEN STATE */
+    .open .flap{ transform: rotateX(170deg); }
+    .open .seal{ transform: translate(-50%,-50%) scale(.6); opacity:.0; }
+    .open .letter{
+      transform: translateX(-50%) translateY(-22px);
+      opacity:1;
+    }
+
+    /* nice floating entrance */
+    .float-in{
+      animation: floatIn 1.2s cubic-bezier(.16,.84,.24,1) both;
+    }
+    @keyframes floatIn{
+      from{ transform: translateY(18px); opacity:0; }
+      to{ transform: translateY(0); opacity:1; }
+    }
+
+    /* small footer */
+    .small{
+      font-size:12px;
+      opacity:.75;
+      margin-top:4px;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="petals"></canvas>
+  <div class="vignette"></div>
+
+  <div class="center">
+    <div class="hint float-in">Presiona la carta c:</div>
+
+    <div class="envelope-wrap float-in" style="animation-delay:.08s">
+      <div class="envelope" id="envelope" aria-label="Abrir carta" role="button" tabindex="0">
+        <div class="env-body"></div>
+
+        <div class="letter" id="letter" aria-hidden="true">
+          <h1>Para ti <span class="tag">Itzel</span></h1>
+          <div class="content" id="typed"></div>
+
+        </div>
+
+        <div class="env-front">
+          <div class="fold-left"></div>
+          <div class="fold-right"></div>
+        </div>
+
+        <div class="flap"></div>
+        <div class="seal"><span>❤</span></div>
+      </div>
+    </div>
+
+    <div class="result" id="result"></div>
+  </div>
+
+  <script>
+    // ====== PETALS ======
+    const canvas = document.getElementById('petals');
+    const ctx = canvas.getContext('2d');
+
+    function resize(){
+      canvas.width = window.innerWidth * devicePixelRatio;
+      canvas.height = window.innerHeight * devicePixelRatio;
+      canvas.style.width = window.innerWidth + 'px';
+      canvas.style.height = window.innerHeight + 'px';
+      ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0);
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const petals = [];
+    const petalEmojis = ["🌸","🌺","💮","🌷"];
+    const maxPetals = 55;
+
+    function rand(min,max){ return Math.random()*(max-min)+min; }
+
+    function spawnPetal(){
+      const size = rand(14, 26);
+      petals.push({
+        x: rand(-50, window.innerWidth+50),
+        y: rand(-window.innerHeight, -20),
+        vy: rand(0.7, 2.0),
+        vx: rand(-0.6, 0.6),
+        rot: rand(0, Math.PI*2),
+        vr: rand(-0.02, 0.02),
+        wobble: rand(0.002, 0.01),
+        amp: rand(10, 40),
+        size,
+        emoji: petalEmojis[(Math.random()*petalEmojis.length)|0],
+        t: rand(0, 999)
+      });
+      if(petals.length > maxPetals) petals.shift();
+    }
+    for(let i=0;i<maxPetals;i++) spawnPetal();
+
+    function draw(){
+      ctx.clearRect(0,0,window.innerWidth, window.innerHeight);
+
+      for(const p of petals){
+        p.t += 1;
+        p.y += p.vy;
+        p.x += p.vx + Math.sin(p.t*p.wobble)*0.6;
+        p.rot += p.vr;
+
+        // reset
+        if(p.y > window.innerHeight + 40){
+          p.y = rand(-160, -20);
+          p.x = rand(-50, window.innerWidth+50);
+          p.vy = rand(0.7, 2.0);
+          p.vx = rand(-0.6, 0.6);
+        }
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.font = `${p.size}px system-ui, Apple Color Emoji, Segoe UI Emoji`;
+        ctx.globalAlpha = 0.85;
+        ctx.fillText(p.emoji, -p.size/2, p.size/2);
+        ctx.restore();
+      }
+      requestAnimationFrame(draw);
+    }
+    draw();
+
+    // add more petals on open
+    function burstPetals(count=18){
+      for(let i=0;i<count;i++){
+        petals.push({
+          x: window.innerWidth/2 + rand(-120,120),
+          y: window.innerHeight/2 + rand(-80,80),
+          vy: rand(1.2, 3.2),
+          vx: rand(-1.2, 1.2),
+          rot: rand(0, Math.PI*2),
+          vr: rand(-0.04, 0.04),
+          wobble: rand(0.002, 0.01),
+          amp: rand(10, 40),
+          size: rand(16, 28),
+          emoji: petalEmojis[(Math.random()*petalEmojis.length)|0],
+          t: rand(0, 999)
+        });
+      }
+    }
+
+    // ====== ENVELOPE + TYPEWRITER ======
+    const envelope = document.getElementById('envelope');
+    const letter = document.getElementById('letter');
+    const typed = document.getElementById('typed');
+    const actions = document.getElementById('actions');
+    const result = document.getElementById('result');
+
+    let opened = false;
+    let typingDone = false;
+
+    const message =
+`Itzel, aunque la distancia siga marcando kilómetros, mi cariño por ti no conoce fronteras. Gracias por existir y por iluminar mis días incluso desde lejos. Espero que hoy sonrías tanto como yo cuando pienso en ti.`;
+
+    function typeWriter(text, speed=22){
+      typed.textContent = "";
+      const cursor = document.createElement("span");
+      cursor.className = "cursor";
+      typed.appendChild(cursor);
+
+      let i = 0;
+      typingDone = false;
+
+      const tick = () => {
+        cursor.remove();
+        typed.textContent += text[i] || "";
+        typed.appendChild(cursor);
+
+        i++;
+        if(i <= text.length){
+          setTimeout(tick, speed);
+        }else{
+          typingDone = true;
+          cursor.remove();
+          actions.style.display = "flex";
+        }
+      };
+
+      setTimeout(tick, 350);
+    }
+
+    function openEnvelope(){
+      if(opened) return;
+      opened = true;
+      envelope.classList.add("open");
+      letter.setAttribute("aria-hidden","false");
+      burstPetals(26);
+      typeWriter(message, 18);
+    }
+
+    envelope.addEventListener("click", openEnvelope);
+    envelope.addEventListener("keydown", (e)=>{
+      if(e.key === "Enter" || e.key === " "){
+        e.preventDefault();
+        openEnvelope();
+      }
+    });
+
+    // ====== Buttons ======
+    const btnYes = document.getElementById("btnYes");
+    const btnNo = document.getElementById("btnNo");
+
+    function showResult(text){
+      result.textContent = text;
+      result.classList.add("show");
+      clearTimeout(showResult._t);
+      showResult._t = setTimeout(()=> result.classList.remove("show"), 4000);
+    }
+
+    btnYes.addEventListener("click", ()=>{
+      burstPetals(24);
+      showResult("Ayyyy 💘💘💘 Sabía que dirías que sí. Te debo una salida bonita 🌹✨");
+    });
+
+    // "Escape" button that dodges the cursor
+    function dodge(){
+      const rect = actions.getBoundingClientRect();
+      const bw = btnNo.offsetWidth;
+      const bh = btnNo.offsetHeight;
+
+      const x = rand(0, Math.max(0, rect.width - bw));
+      const y = rand(0, Math.max(0, rect.height - bh));
+
+      btnNo.style.position = "relative";
+      btnNo.style.left = x + "px";
+      btnNo.style.top = y + "px";
+    }
+
+    btnNo.addEventListener("mouseenter", dodge);
+    btnNo.addEventListener("focus", dodge);
+    btnNo.addEventListener("click", ()=>{
+      dodge();
+      showResult("Nop 😈 ese botón no funciona hoy. Intenta el otro 💘");
+    });
+  </script>
+</body>
+</html>
